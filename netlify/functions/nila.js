@@ -37,6 +37,19 @@ exports.handler = async (event) => {
       case 'status':
         return json(200, { provider: provider.name, tools: tools.list(), config: await tools.get('status').run() });
 
+      // Queue a planned instruction for the existing persistent agent worker.
+      // Queueing is not execution; the worker must be invoked separately.
+      case 'plan.enqueue': {
+        if (typeof b.message !== 'string' || !b.message.trim()) return json(400, { error: 'message is required' });
+        const plan = await createPlan({ instruction: b.message, provider, tools });
+        const queued = await createTasks(needSql()).enqueue({
+          type: 'agent',
+          payload: { instruction: b.message.slice(0, 4000), plan },
+          priority: b.priority || 5,
+        });
+        return json(202, { status: 'queued', task_id: queued.id, plan, execution: 'awaiting_worker' });
+      }
+
       // Agent Brain planning is a separate, non-executing step.
       case 'plan': {
         if (typeof b.message !== 'string' || !b.message.trim()) return json(400, { error: 'message is required' });
@@ -73,6 +86,16 @@ exports.handler = async (event) => {
         return json(200, { results: await createMemory(needSql()).search(b.query, { category: b.category || null }) });
       case 'memory.list':
         return json(200, { results: await createMemory(needSql()).list() });
+
+      case 'memory.update': {
+        const id = Number(b.id);
+        if (!Number.isInteger(id) || id < 1) return json(400, { error: 'bad id' });
+        return json(200, await createMemory(needSql()).update(id, {
+          content: b.content,
+          category: b.category,
+          tags: b.tags,
+        }));
+      }
 
       // A two-step delete prevents a valid console token alone from silently deleting data.
       case 'memory.delete.prepare': {
