@@ -1,6 +1,6 @@
 # Nila_baby — private personal AI foundation
 
-Nila is a private, phone-friendly personal AI foundation with a Netlify serverless API and Neon PostgreSQL memory/task storage.
+Nila is a private, phone-friendly personal AI foundation with a Netlify serverless API, Neon PostgreSQL memory/task storage, multiple provider adapters, and automatic fallback between configured AI services.
 
 - Setup: [docs/SETUP.md](docs/SETUP.md)
 - Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
