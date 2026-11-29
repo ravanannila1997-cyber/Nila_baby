@@ -14,9 +14,17 @@ function createTools({ memory = null, env = process.env, fetchImpl = globalThis.
       return {
         note: 'configured = environment variable present. It does NOT prove the service works.',
         database: has('DATABASE_URL'),
-        gemini: has('GEMINI_API_KEY') && has('NILA_MODEL'),
-        anthropic: has('ANTHROPIC_API_KEY') && has('NILA_MODEL'),
-        openai_compatible: Boolean(env.NILA_OPENAI_BASE_URL && env.NILA_MODEL),
+        providers: {
+          gemini: has('GEMINI_API_KEY') && Boolean(env.GEMINI_MODEL || env.NILA_MODEL),
+          groq: has('GROQ_API_KEY') && Boolean(env.GROQ_MODEL || env.NILA_MODEL),
+          cerebras: has('CEREBRAS_API_KEY') && Boolean(env.CEREBRAS_MODEL || env.NILA_MODEL),
+          openrouter: has('OPENROUTER_API_KEY') && Boolean(env.OPENROUTER_MODEL || env.NILA_MODEL),
+          huggingface: has('HF_TOKEN') && Boolean(env.HF_MODEL || env.NILA_MODEL),
+          github_models: has('GITHUB_MODELS_TOKEN') && Boolean(env.GITHUB_MODELS_MODEL || env.NILA_MODEL),
+          anthropic: has('ANTHROPIC_API_KEY') && Boolean(env.ANTHROPIC_MODEL || env.NILA_MODEL),
+          ollama: Boolean(env.OLLAMA_MODEL || env.NILA_MODEL) && Boolean(env.OLLAMA_API_KEY || env.NILA_OLLAMA_BASE_URL || true),
+          custom_openai: Boolean(env.NILA_OPENAI_BASE_URL && (env.NILA_OPENAI_MODEL || env.NILA_MODEL)),
+        },
         github: has('GITHUB_TOKEN'),
         kaggle: Boolean(env.KAGGLE_USERNAME && env.KAGGLE_KEY),
       };
