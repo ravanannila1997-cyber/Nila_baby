@@ -71,7 +71,7 @@ const OPENAI_SERVICES = [
   { name: 'huggingface', base: 'https://router.huggingface.co/v1', key: 'HF_TOKEN', model: 'HF_MODEL' },
   { name: 'github_models', base: 'https://models.github.ai/inference', key: 'GITHUB_MODELS_TOKEN', model: 'GITHUB_MODELS_MODEL' },
   { name: 'ollama', base: 'http://localhost:11434/v1', baseEnv: 'NILA_OLLAMA_BASE_URL', key: 'OLLAMA_API_KEY', model: 'OLLAMA_MODEL', optionalKey: true },
-  { name: 'custom_openai', baseEnv: 'NILA_OPENAI_BASE_URL', key: 'NILA_OPENAI_API_KEY', model: 'NILA_OPENAI_MODEL' },
+  { name: 'custom_openai', baseEnv: 'NILA_OPENAI_BASE_URL', key: 'NILA_OPENAI_API_KEY', model: 'NILA_OPENAI_MODEL', optionalKey: true },
 ];
 
 function makeCompatible(env, fetchImpl, spec) {
@@ -123,9 +123,11 @@ function getProvider(env = process.env, fetchImpl = globalThis.fetch) {
   if (requested === 'echo') return echo;
 
   const configured = adapters.filter((p) => p.configured());
+  if (requested !== 'auto' && !byName[requested].configured()) {
+    throw new Error(`provider "${requested}" is not fully configured (check API key and model)`);
+  }
   if (!configured.length) return echo;
   const primary = requested === 'auto' ? configured[0] : byName[requested];
-  if (!primary.configured()) throw new Error(`provider "${requested}" is not fully configured (check API key and model)`);
 
   // The selected provider is tried first; all other configured providers are fallback.
   // NILA_FALLBACK=false disables failover for debugging.
