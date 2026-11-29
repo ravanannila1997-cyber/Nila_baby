@@ -64,7 +64,7 @@ function makeOpenAICompatible(env, fetchImpl) {
     name: 'openai_compatible',
     configured: () => Boolean(env.NILA_OPENAI_BASE_URL && env.NILA_MODEL),
     async complete({ system, messages, maxTokens = 800 }) {
-      const base = String(env.NILA_OPENAI_BASE_URL).replace(/\\/+$/, '');
+      const base = String(env.NILA_OPENAI_BASE_URL).replace(/\/+$/, '');
       const headers = env.NILA_OPENAI_API_KEY ? { authorization: `Bearer ${env.NILA_OPENAI_API_KEY}` } : {};
       const d = await post(fetchImpl, `${base}/chat/completions`, headers,
         { model: env.NILA_MODEL, max_tokens: maxTokens, messages: [{ role: 'system', content: system }, ...messages] }, env);
