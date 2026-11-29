@@ -13,9 +13,12 @@ function createTools({ memory = null, env = process.env, fetchImpl = globalThis.
       const has = (k) => Boolean(env[k]);
       return {
         note: 'configured = environment variable present. It does NOT prove the service works.',
-        database: has('DATABASE_URL'), anthropic: has('ANTHROPIC_API_KEY'),
+        database: has('DATABASE_URL'),
+        gemini: has('GEMINI_API_KEY') && has('NILA_MODEL'),
+        anthropic: has('ANTHROPIC_API_KEY') && has('NILA_MODEL'),
         openai_compatible: Boolean(env.NILA_OPENAI_BASE_URL && env.NILA_MODEL),
-        github: has('GITHUB_TOKEN'), kaggle: Boolean(env.KAGGLE_USERNAME && env.KAGGLE_KEY),
+        github: has('GITHUB_TOKEN'),
+        kaggle: Boolean(env.KAGGLE_USERNAME && env.KAGGLE_KEY),
       };
     },
   });
@@ -32,7 +35,7 @@ function createTools({ memory = null, env = process.env, fetchImpl = globalThis.
   });
   add({
     name: 'memory_delete', risk: 'sensitive',
-    description: 'Delete a memory by id (needs approval). args: {id}',
+    description: 'Delete a memory by id (needs signed human approval). args: {id}',
     run: (a) => needDb().remove(a.id),
   });
 
@@ -54,8 +57,8 @@ function createTools({ memory = null, env = process.env, fetchImpl = globalThis.
       const d = await r.json();
       if (Array.isArray(d)) return { type: 'dir', entries: d.map((e) => `${e.type}:${e.name}`).slice(0, 100) };
       if (d.encoding !== 'base64') throw new Error('unsupported file encoding');
-      const text = Buffer.from(d.content, 'base64').toString('utf8');
-      return { type: 'file', path: d.path, truncated: text.length > 6000, content: text.slice(0, 6000) };
+      const content = Buffer.from(d.content, 'base64').toString('utf8');
+      return { type: 'file', path: d.path, truncated: content.length > 6000, content: content.slice(0, 6000) };
     },
   });
 
