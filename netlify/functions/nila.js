@@ -10,7 +10,11 @@ const { runEval } = require('../../nila/lib/evaluate');
 const { redact } = require('../../nila/lib/redact');
 const { ValidationError } = require('../../nila/lib/errors');
 
-const json = (code, body) => ({ statusCode: code, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const json = (code, body) => ({
+  statusCode: code,
+  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  body: JSON.stringify(body),
+});
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'POST only' });
@@ -33,22 +37,47 @@ exports.handler = async (event) => {
         return json(200, { provider: provider.name, tools: tools.list(), config: await tools.get('status').run() });
 
       case 'chat': {
-        const r = await runAgent({ instruction: b.message, provider, tools, history: Array.isArray(b.history) ? b.history.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') : [] });
+        if (typeof b.message !== 'string' || !b.message.trim()) return json(400, { error: 'message is required' });
+        const r = await runAgent({
+          instruction: b.message,
+          provider,
+          tools,
+          history: Array.isArray(b.history)
+            ? b.history.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-10)
+            : [],
+        });
         if (r.status === 'needs_approval') r.approval_token = signApproval(r.pending.tool, r.pending.args);
         return json(200, r);
       }
 
       case 'approve': {
         const tool = tools.get(String(b.tool));
-        if (!tool || !verifyApproval(b.token, tool.name, b.args || {})) return json(403, { error: 'invalid or expired approval' });
+        if (!tool || tool.risk !== 'sensitive' || !verifyApproval(b.token, tool.name, b.args || {})) {
+          return json(403, { error: 'invalid or expired approval' });
+        }
         const result = await tool.run(b.args || {});
         return json(200, { ok: true, result });
       }
 
-      case 'memory.save': return json(200, await createMemory(needSql()).save({ ...b.memory, source: 'user' }));
-      case 'memory.search': return json(200, { results: await createMemory(needSql()).search(b.query, { category: b.category || null }) });
-      case 'memory.list': return json(200, { results: await createMemory(needSql()).list() });
-      case 'memory.delete': return json(200, await createMemory(needSql()).remove(b.id));
+      case 'memory.save':
+        return json(200, await createMemory(needSql()).save({ ...b.memory, source: 'user' }));
+      case 'memory.search':
+        return json(200, { results: await createMemory(needSql()).search(b.query, { category: b.category || null }) });
+      case 'memory.list':
+        return json(200, { results: await createMemory(needSql()).list() });
+
+      // A two-step delete prevents a valid console token alone from silently deleting data.
+      case 'memory.delete.prepare': {
+        const id = Number(b.id);
+        if (!Number.isInteger(id) || id < 1) return json(400, { error: 'bad id' });
+        return json(200, { id, approval_token: signApproval('memory_delete', { id }), expires_in_seconds: 600 });
+      }
+      case 'memory.delete': {
+        const id = Number(b.id);
+        if (!Number.isInteger(id) || id < 1) return json(400, { error: 'bad id' });
+        if (!verifyApproval(b.approval_token, 'memory_delete', { id })) return json(403, { error: 'approval required or expired; call memory.delete.prepare first' });
+        return json(200, await createMemory(needSql()).remove(id));
+      }
 
       case 'tasks.enqueue': return json(200, await createTasks(needSql()).enqueue(b.task || {}));
       case 'tasks.list': return json(200, { tasks: await createTasks(needSql()).list() });
