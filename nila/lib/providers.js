@@ -76,7 +76,7 @@ const OPENAI_SERVICES = [
 
 function makeCompatible(env, fetchImpl, spec) {
   const model = env[spec.model] || env.NILA_MODEL;
-  const base = String(spec.baseEnv ? env[spec.baseEnv] || spec.base || '' : env[spec.base] || spec.base).replace(/\\/+$/, '');
+  const base = String(spec.baseEnv ? env[spec.baseEnv] || spec.base || '' : env[spec.base] || spec.base).replace(/\/+$/, '');
   const key = env[spec.key];
   return {
     name: spec.name,
