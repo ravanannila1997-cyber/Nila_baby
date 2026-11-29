@@ -6,6 +6,7 @@ const { createMemory } = require('../../nila/lib/memory');
 const { createTasks } = require('../../nila/lib/tasks');
 const { createTools } = require('../../nila/lib/tools');
 const { runAgent } = require('../../nila/lib/agent');
+const { createPlan } = require('../../nila/lib/planner');
 const { runEval } = require('../../nila/lib/evaluate');
 const { redact } = require('../../nila/lib/redact');
 const { ValidationError } = require('../../nila/lib/errors');
@@ -35,6 +36,13 @@ exports.handler = async (event) => {
     switch (b.action) {
       case 'status':
         return json(200, { provider: provider.name, tools: tools.list(), config: await tools.get('status').run() });
+
+      // Agent Brain planning is a separate, non-executing step.
+      case 'plan': {
+        if (typeof b.message !== 'string' || !b.message.trim()) return json(400, { error: 'message is required' });
+        const plan = await createPlan({ instruction: b.message, provider, tools });
+        return json(200, { status: 'planned', plan });
+      }
 
       case 'chat': {
         if (typeof b.message !== 'string' || !b.message.trim()) return json(400, { error: 'message is required' });

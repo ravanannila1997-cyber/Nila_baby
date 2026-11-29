@@ -1,5 +1,6 @@
 // Controlled agent loop: plan -> act -> inspect -> continue -> report.
 const { redact } = require('./redact');
+const { authorizeTool } = require('./permissions');
 
 const SYSTEM = `You are NILA, a private personal AI assistant. Reply in the user's language (English, Tamil or Tanglish). Be clear and beginner-friendly.
 To use a tool, reply with ONLY this JSON: {"action":{"tool":"<name>","args":{...}}}
@@ -46,7 +47,14 @@ async function runAgent({ instruction, provider, tools, history = [], maxSteps =
       messages.push({ role: 'user', content: wrapResult(a.tool, false, { error: 'unknown tool' }) });
       continue;
     }
-    if (tool.risk === 'sensitive') {
+
+    const authorization = authorizeTool(tool, { ownerAuthenticated: true });
+    if (authorization.decision === 'deny') {
+      steps.push({ tool: tool.name, ok: false, error: authorization.reason });
+      messages.push({ role: 'user', content: wrapResult(tool.name, false, { error: authorization.reason }) });
+      continue;
+    }
+    if (authorization.decision === 'needs_approval') {
       return { status: 'needs_approval', pending: { tool: tool.name, args }, steps };
     }
     try {
