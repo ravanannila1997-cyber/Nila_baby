@@ -70,13 +70,13 @@ const OPENAI_SERVICES = [
   { name: 'openrouter', base: 'https://openrouter.ai/api/v1', key: 'OPENROUTER_API_KEY', model: 'OPENROUTER_MODEL' },
   { name: 'huggingface', base: 'https://router.huggingface.co/v1', key: 'HF_TOKEN', model: 'HF_MODEL' },
   { name: 'github_models', base: 'https://models.github.ai/inference', key: 'GITHUB_MODELS_TOKEN', model: 'GITHUB_MODELS_MODEL' },
-  { name: 'ollama', base: 'http://localhost:11434/v1', key: 'OLLAMA_API_KEY', model: 'OLLAMA_MODEL', optionalKey: true },
+  { name: 'ollama', base: 'http://localhost:11434/v1', baseEnv: 'NILA_OLLAMA_BASE_URL', key: 'OLLAMA_API_KEY', model: 'OLLAMA_MODEL', optionalKey: true },
   { name: 'custom_openai', baseEnv: 'NILA_OPENAI_BASE_URL', key: 'NILA_OPENAI_API_KEY', model: 'NILA_OPENAI_MODEL' },
 ];
 
 function makeCompatible(env, fetchImpl, spec) {
   const model = env[spec.model] || env.NILA_MODEL;
-  const base = String(spec.baseEnv ? env[spec.baseEnv] || '' : env[spec.base] || spec.base).replace(/\\/+$/, '');
+  const base = String(spec.baseEnv ? env[spec.baseEnv] || spec.base || '' : env[spec.base] || spec.base).replace(/\\/+$/, '');
   const key = env[spec.key];
   return {
     name: spec.name,
