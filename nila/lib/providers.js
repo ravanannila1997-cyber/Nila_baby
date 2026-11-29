@@ -115,7 +115,8 @@ function getProvider(env = process.env, fetchImpl = globalThis.fetch) {
     makeCompatible(env, fetchImpl, OPENAI_SERVICES[6]),
   ];
   const byName = Object.fromEntries(adapters.map((p) => [p.name, p]));
-  const requested = String(env.NILA_PROVIDER || 'auto').trim().toLowerCase();
+  let requested = String(env.NILA_PROVIDER || 'auto').trim().toLowerCase();
+  if (requested === 'openai_compatible') requested = 'custom_openai';
   if (requested !== 'auto' && requested !== 'echo' && !byName[requested]) {
     throw new Error(`unknown provider "${requested}"`);
   }
