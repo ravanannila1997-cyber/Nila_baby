@@ -1,0 +1,12 @@
+{
+  "name": "nila-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NILA AI - private personal AI assistant (foundation)",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  }
+}
