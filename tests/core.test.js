@@ -39,7 +39,7 @@ test('provider selection: echo by default, adapters shape requests', async () =>
   assert.strictEqual(getProvider({}).name, 'echo');
   let seen;
   const fake = async (url, opts) => { seen = { url, opts }; return { ok: true, json: async () => ({ content: [{ type: 'text', text: 'hi' }] }) }; };
-  const a = getProvider({ ANTHROPIC_API_KEY: 'k12345678' }, fake);
+  const a = getProvider({ ANTHROPIC_API_KEY: 'k12345678', ANTHROPIC_MODEL: 'claude-test' }, fake);
   assert.strictEqual(await a.complete({ system: 's', messages: [] }), 'hi');
   assert.ok(seen.url.includes('anthropic.com'));
   const fake2 = async (url) => { seen = { url }; return { ok: true, json: async () => ({ choices: [{ message: { content: 'yo' } }] }) }; };
