@@ -87,9 +87,50 @@ exports.handler = async (event) => {
         return json(200, await createMemory(needSql()).remove(id));
       }
 
-      case 'tasks.enqueue': return json(200, await createTasks(needSql()).enqueue(b.task || {}));
+      case 'tasks.enqueue':
+        return json(200, await createTasks(needSql()).enqueue(b.task || {}));
+
+      // Store a long-running agent request instead of keeping the phone request open.
+      case 'agent.enqueue': {
+        if (typeof b.message !== 'string' || !b.message.trim()) return json(400, { error: 'message is required' });
+        if (b.message.length > 4000) return json(413, { error: 'message too long (max 4000 characters)' });
+        const queued = await createTasks(needSql()).enqueue({
+          type: 'agent',
+          payload: { instruction: b.message.trim() },
+          priority: b.priority,
+          maxAttempts: b.maxAttempts,
+        });
+        return json(202, { status: 'queued', ...queued });
+      }
+
       case 'tasks.list': return json(200, { tasks: await createTasks(needSql()).list() });
       case 'tasks.cancel': return json(200, await createTasks(needSql()).cancel(b.id));
+
+      // Bounded worker batch: callers can process at most five queued tasks per request.
+      case 'tasks.run_batch': {
+        const requested = Number.isInteger(Number(b.limit)) ? Number(b.limit) : 3;
+        const limit = Math.min(Math.max(requested, 1), 5);
+        const q = createTasks(needSql());
+        const results = [];
+        for (let i = 0; i < limit; i++) {
+          const task = await q.claimNext();
+          if (!task) break;
+          try {
+            if (task.type !== 'agent') throw new Error(`no handler for task type "${task.type}"`);
+            if (!task.payload || typeof task.payload.instruction !== 'string' || !task.payload.instruction.trim()) {
+              throw new Error('agent task is missing its instruction');
+            }
+            const r = await runAgent({ instruction: task.payload.instruction, provider, tools });
+            await q.complete(task.id, r, r.status === 'needs_approval' ? 'waiting_approval' : 'done');
+            results.push({ id: task.id, status: r.status });
+          } catch (e) {
+            const failure = await q.fail(task, redact(e.message));
+            results.push({ id: task.id, status: 'error', retry: failure.retry });
+          }
+        }
+        return json(200, { processed: results.length, results });
+      }
+
       case 'tasks.run_next': {
         const q = createTasks(needSql());
         const task = await q.claimNext();
