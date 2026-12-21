@@ -23,3 +23,17 @@ test('planner parses JSON and validates tool names and dependencies', () => {
   assert.throws(() => validatePlan({ goal: 'goal', steps: [{ id: 'a', task: 'bad', dependsOn: ['missing'] }] }, tools), /dependency/);
   assert.throws(() => validatePlan({ goal: 'goal', steps: [] }, tools), /1 to 12/);
 });
+
+test('planner rejects dependency cycles and malformed arguments', () => {
+  assert.throws(() => validatePlan({
+    goal: 'cycle',
+    steps: [
+      { id: 'a', task: 'first', dependsOn: ['b'] },
+      { id: 'b', task: 'second', dependsOn: ['a'] },
+    ],
+  }, tools), /dependency cycle/);
+  assert.throws(() => validatePlan({
+    goal: 'bad args',
+    steps: [{ id: 'a', task: 'read', args: ['not', 'an', 'object'] }],
+  }, tools), /args must be an object/);
+});
