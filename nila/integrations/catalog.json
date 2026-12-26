@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "project": "Nila_baby",
+  "runtime": {
+    "backend": "Node.js 20",
+    "hosting": "Netlify Functions",
+    "database": "Neon PostgreSQL",
+    "android_gradle_app": "not present in this repository"
+  },
+  "existing_dependencies": [
+    {
+      "package": "@neondatabase/serverless",
+      "upstream": "https://github.com/neondatabase/serverless",
+      "status": "present"
+    }
+  ],
+  "candidates": [
+    {
+      "capability": "runtime_validation",
+      "repository": "https://github.com/colinhacks/zod",
+      "package": "zod",
+      "status": "candidate",
+      "target": "API request and tool argument schemas",
+      "gate": "Add with schema-backed tests and pinned compatible version."
+    },
+    {
+      "capability": "small_list_fuzzy_search",
+      "repository": "https://github.com/krisk/Fuse",
+      "package": "fuse.js",
+      "status": "optional_candidate",
+      "target": "Small local retrieval lists only",
+      "gate": "Benchmark against existing Neon full-text search first."
+    },
+    {
+      "capability": "embeddings_and_local_ml",
+      "repository": "https://github.com/huggingface/transformers.js",
+      "package": "@huggingface/transformers",
+      "status": "deferred",
+      "target": "Optional browser/worker ML adapter",
+      "gate": "Benchmark model download, memory, cold-start and hosting constraints."
+    },
+    {
+      "capability": "offline_speech",
+      "repository": "https://github.com/k2-fsa/sherpa-onnx",
+      "package": null,
+      "status": "android_candidate",
+      "target": "Future Android native voice module",
+      "gate": "Verify Tamil model availability, SDK compatibility, license and phone performance."
+    },
+    {
+      "capability": "android_background_tasks",
+      "repository": "https://github.com/androidx/androidx",
+      "package": "androidx.work:work-runtime",
+      "status": "android_candidate",
+      "target": "Future Android Gradle app",
+      "gate": "Requires Android Gradle module; does not make Netlify tasks always-on."
+    }
+  ],
+  "security_policy": [
+    "No secrets in source control",
+    "Review exact release license and transitive dependencies",
+    "Pin versions and run CI",
+    "Keep permission and approval gates in Nila core",
+    "Use adapters; do not blindly vendor entire repositories"
+  ]
+}
