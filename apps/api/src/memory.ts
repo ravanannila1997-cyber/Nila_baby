@@ -4,8 +4,10 @@ import {randomUUID} from "node:crypto";
 import type {ChatMessage} from "./providers.js";
 export type Conversation={id:string;title:string;createdAt:string;updatedAt:string;modelId?:string;messages:ChatMessage[]};
 export type MemoryItem={id:string;content:string;tags:string[];createdAt:string;updatedAt:string};
-type GenerationSettings={temperature:number;top_p:number;max_tokens:number;frequency_penalty:number;presence_penalty:number;autoTune:boolean};
-type Database={conversations:Conversation[];defaultModel?:string;memories?:MemoryItem[];generationSettings?:GenerationSettings};
+export type GenerationSettings={temperature:number;top_p:number;max_tokens:number;frequency_penalty:number;presence_penalty:number;autoTune:boolean;learningEnabled:boolean};
+export type LearningSignal="too_short"|"too_long"|"too_creative"|"too_dull"|"repetitive"|"needs_variety"|"good";
+export type LearningEvent={id:string;signal:LearningSignal;modelId?:string;conversationId?:string;createdAt:string};
+type Database={conversations:Conversation[];defaultModel?:string;memories?:MemoryItem[];generationSettings?:GenerationSettings;learningEvents?:LearningEvent[]};
 const directory=process.env.NILA_DATA_DIR||"./data";
 const file=join(directory,"memory.json");
 let writeQueue=Promise.resolve();
@@ -26,6 +28,10 @@ export async function updateMemory(id:string,content:string,tags?:string[]){retu
 export async function deleteMemory(id:string){return mutate(db=>{const before=(db.memories||[]).length;db.memories=(db.memories||[]).filter(x=>x.id!==id);return (db.memories||[]).length!==before;});}
 export async function searchMemories(query:string,limit=8){const all=await listMemories();const terms=query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1);if(!terms.length)return all.slice(0,limit);return all.map(item=>({...item,score:terms.reduce((n,t)=>n+(item.content.toLowerCase().includes(t)?2:0)+(item.tags.some(tag=>tag.includes(t))?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.updatedAt.localeCompare(a.updatedAt)).slice(0,limit).map(({score,...item})=>item);}
 
-export const defaultGenerationSettings:GenerationSettings={temperature:0.7,top_p:0.9,max_tokens:1024,frequency_penalty:0,presence_penalty:0,autoTune:true};
+export const defaultGenerationSettings:GenerationSettings={temperature:0.7,top_p:0.9,max_tokens:1024,frequency_penalty:0,presence_penalty:0,autoTune:true,learningEnabled:true};
 export async function getGenerationSettings():Promise<GenerationSettings>{await writeQueue;const db=await readDb();return{...defaultGenerationSettings,...db.generationSettings};}
 export async function saveGenerationSettings(settings:GenerationSettings){await mutate(db=>{db.generationSettings=settings;});return settings;}
+
+export async function addLearningFeedback(signal:LearningSignal,modelId?:string,conversationId?:string){return mutate(db=>{const settings:GenerationSettings={...defaultGenerationSettings,...db.generationSettings};const event:LearningEvent={id:randomUUID(),signal,modelId,conversationId,createdAt:new Date().toISOString()};db.learningEvents??=[];db.learningEvents.push(event);db.learningEvents=db.learningEvents.slice(-500);if(settings.learningEnabled){switch(signal){case "too_short":settings.max_tokens=Math.min(4096,settings.max_tokens+128);break;case "too_long":settings.max_tokens=Math.max(256,settings.max_tokens-128);break;case "too_creative":settings.temperature=Math.max(0.1,Number((settings.temperature-0.05).toFixed(2)));break;case "too_dull":settings.temperature=Math.min(1.5,Number((settings.temperature+0.05).toFixed(2)));break;case "repetitive":settings.frequency_penalty=Math.min(1.5,Number((settings.frequency_penalty+0.1).toFixed(2)));break;case "needs_variety":settings.presence_penalty=Math.min(1.5,Number((settings.presence_penalty+0.1).toFixed(2)));break;}db.generationSettings=settings;}return{event,settings,learningEnabled:settings.learningEnabled};});}
+export async function getLearningStatus(){await writeQueue;const db=await readDb();const events=db.learningEvents||[];return{enabled:(db.generationSettings?.learningEnabled??defaultGenerationSettings.learningEnabled),feedbackCount:events.length,recentFeedback:events.slice(-20).reverse(),settings:{...defaultGenerationSettings,...db.generationSettings}};}
+export async function resetLearnedSettings(){return mutate(db=>{const settings={...defaultGenerationSettings,...db.generationSettings};const reset={...defaultGenerationSettings,learningEnabled:settings.learningEnabled};db.generationSettings=reset;db.learningEvents=[];return reset;});}
