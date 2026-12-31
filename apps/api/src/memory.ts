@@ -5,9 +5,10 @@ import type {ChatMessage} from "./providers.js";
 export type Conversation={id:string;title:string;createdAt:string;updatedAt:string;modelId?:string;messages:ChatMessage[]};
 export type MemoryItem={id:string;content:string;tags:string[];createdAt:string;updatedAt:string};
 export type GenerationSettings={temperature:number;top_p:number;max_tokens:number;frequency_penalty:number;presence_penalty:number;autoTune:boolean;learningEnabled:boolean};
+export type AutonomySettings={enabled:boolean;confirmDestructiveActions:boolean;confirmExternalSharing:boolean;maxSteps:number};
 export type LearningSignal="too_short"|"too_long"|"too_creative"|"too_dull"|"repetitive"|"needs_variety"|"good";
 export type LearningEvent={id:string;signal:LearningSignal;modelId?:string;conversationId?:string;createdAt:string};
-type Database={conversations:Conversation[];defaultModel?:string;memories?:MemoryItem[];generationSettings?:GenerationSettings;learningEvents?:LearningEvent[]};
+type Database={conversations:Conversation[];defaultModel?:string;memories?:MemoryItem[];generationSettings?:GenerationSettings;learningEvents?:LearningEvent[];autonomySettings?:AutonomySettings};
 const directory=process.env.NILA_DATA_DIR||"./data";
 const file=join(directory,"memory.json");
 let writeQueue=Promise.resolve();
@@ -35,3 +36,7 @@ export async function saveGenerationSettings(settings:GenerationSettings){await 
 export async function addLearningFeedback(signal:LearningSignal,modelId?:string,conversationId?:string){return mutate(db=>{const settings:GenerationSettings={...defaultGenerationSettings,...db.generationSettings};const event:LearningEvent={id:randomUUID(),signal,modelId,conversationId,createdAt:new Date().toISOString()};db.learningEvents??=[];db.learningEvents.push(event);db.learningEvents=db.learningEvents.slice(-500);if(settings.learningEnabled){switch(signal){case "too_short":settings.max_tokens=Math.min(4096,settings.max_tokens+128);break;case "too_long":settings.max_tokens=Math.max(256,settings.max_tokens-128);break;case "too_creative":settings.temperature=Math.max(0.1,Number((settings.temperature-0.05).toFixed(2)));break;case "too_dull":settings.temperature=Math.min(1.5,Number((settings.temperature+0.05).toFixed(2)));break;case "repetitive":settings.frequency_penalty=Math.min(1.5,Number((settings.frequency_penalty+0.1).toFixed(2)));break;case "needs_variety":settings.presence_penalty=Math.min(1.5,Number((settings.presence_penalty+0.1).toFixed(2)));break;}db.generationSettings=settings;}return{event,settings,learningEnabled:settings.learningEnabled};});}
 export async function getLearningStatus(){await writeQueue;const db=await readDb();const events=db.learningEvents||[];return{enabled:(db.generationSettings?.learningEnabled??defaultGenerationSettings.learningEnabled),feedbackCount:events.length,recentFeedback:events.slice(-20).reverse(),settings:{...defaultGenerationSettings,...db.generationSettings}};}
 export async function resetLearnedSettings(){return mutate(db=>{const settings={...defaultGenerationSettings,...db.generationSettings};const reset={...defaultGenerationSettings,learningEnabled:settings.learningEnabled};db.generationSettings=reset;db.learningEvents=[];return reset;});}
+
+export const defaultAutonomySettings:AutonomySettings={enabled:true,confirmDestructiveActions:true,confirmExternalSharing:true,maxSteps:8};
+export async function getAutonomySettings():Promise<AutonomySettings>{await writeQueue;const db=await readDb();return{...defaultAutonomySettings,...db.autonomySettings};}
+export async function saveAutonomySettings(settings:AutonomySettings){await mutate(db=>{db.autonomySettings=settings;});return settings;}
