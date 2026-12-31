@@ -40,3 +40,14 @@ Conversation history, saved memories, and selected default model are stored in `
 - GitHub, Supabase, Gemini, Telegram, Ollama and Cloudflare credentials are read only from backend environment variables. Do not commit real secrets. Use least-privilege GitHub fine-grained tokens and never use Supabase service-role keys in clients.
 - Ollama must be reachable from the backend host; a cloud backend cannot reach a developer laptop's localhost without a secure private network/tunnel.
 - This initial layer provides configuration checks and connectivity tests, not full GitHub repo operations, Supabase database actions, Gmail message operations, Calendar event operations, or Cloudflare resource management. Those need scoped adapters and user-confirmation flows.
+
+
+## Connected Tools dashboard (Web + Android)
+Both clients now include a Connected Tools screen backed by the same API:
+- Web: select **Connected Tools** in the top navigation.
+- Android: select **Tools** in the app header.
+- Both call the same `GET /v1/tools` status endpoint and `POST /v1/tools/:id/test` connectivity endpoint.
+- The dashboard displays configured / setup-needed status, free-tier notes, and per-provider backend environment setup instructions.
+- Use **Connect Google (Gmail + Calendar)** after entering the backend admin token. The token is held only in screen state and is not stored by either client.
+- API credentials must be set in the backend deployment's environment variables and must never be entered into the dashboard or committed to Git.
+- The Google OAuth callback currently returns a backend JSON confirmation page; after consent, return to the app and tap **Refresh status** to see the connected state.
