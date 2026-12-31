@@ -4,7 +4,8 @@ import {randomUUID} from "node:crypto";
 import type {ChatMessage} from "./providers.js";
 export type Conversation={id:string;title:string;createdAt:string;updatedAt:string;modelId?:string;messages:ChatMessage[]};
 export type MemoryItem={id:string;content:string;tags:string[];createdAt:string;updatedAt:string};
-type Database={conversations:Conversation[];defaultModel?:string;memories?:MemoryItem[]};
+type GenerationSettings={temperature:number;top_p:number;max_tokens:number;frequency_penalty:number;presence_penalty:number;autoTune:boolean};
+type Database={conversations:Conversation[];defaultModel?:string;memories?:MemoryItem[];generationSettings?:GenerationSettings};
 const directory=process.env.NILA_DATA_DIR||"./data";
 const file=join(directory,"memory.json");
 let writeQueue=Promise.resolve();
@@ -24,3 +25,7 @@ export async function addMemory(content:string,tags:string[]=[]){const now=new D
 export async function updateMemory(id:string,content:string,tags?:string[]){return mutate(db=>{const item=(db.memories||[]).find(x=>x.id===id);if(!item)return null;item.content=content.trim();if(tags)item.tags=tags.map(x=>x.trim().toLowerCase()).filter(Boolean).slice(0,12);item.updatedAt=new Date().toISOString();return item;});}
 export async function deleteMemory(id:string){return mutate(db=>{const before=(db.memories||[]).length;db.memories=(db.memories||[]).filter(x=>x.id!==id);return (db.memories||[]).length!==before;});}
 export async function searchMemories(query:string,limit=8){const all=await listMemories();const terms=query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1);if(!terms.length)return all.slice(0,limit);return all.map(item=>({...item,score:terms.reduce((n,t)=>n+(item.content.toLowerCase().includes(t)?2:0)+(item.tags.some(tag=>tag.includes(t))?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.updatedAt.localeCompare(a.updatedAt)).slice(0,limit).map(({score,...item})=>item);}
+
+export const defaultGenerationSettings:GenerationSettings={temperature:0.7,top_p:0.9,max_tokens:1024,frequency_penalty:0,presence_penalty:0,autoTune:true};
+export async function getGenerationSettings():Promise<GenerationSettings>{await writeQueue;const db=await readDb();return{...defaultGenerationSettings,...db.generationSettings};}
+export async function saveGenerationSettings(settings:GenerationSettings){await mutate(db=>{db.generationSettings=settings;});return settings;}
