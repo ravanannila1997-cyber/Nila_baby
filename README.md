@@ -18,3 +18,10 @@ Requires Node.js 20+ and pnpm 10+. Copy `.env.example` to `.env`, install with `
 
 ## Storage and deployment
 Conversation history, saved memories, and selected default model are stored in `NILA_DATA_DIR` (default `./data/memory.json`). Back up this file; it contains private chat content. The JSON store is intended for one backend instance/prototype, not multi-instance production. Before public deployment, add authentication, per-user data isolation, rate limits, database-backed storage, monitoring, and abuse controls. Keep provider API keys only in backend environment variables. Free model weights do not guarantee free hosted inference.
+
+
+## Nila feedback learning
+- POST /v1/learning/feedback with a signal: too_short, too_long, too_creative, too_dull, repetitive, needs_variety, or good.
+- GET /v1/learning/status shows learning state, recent feedback, and current defaults.
+- POST /v1/learning/reset restores starting defaults and clears the feedback log.
+- Learning uses explicit feedback only, makes small bounded changes, and does not change model weights. Set learningEnabled:false through PUT /v1/settings/generation to pause it.
