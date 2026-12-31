@@ -1,7 +1,7 @@
 import "dotenv/config";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import {addMemory,appendMessages,createConversation,deleteConversation,deleteMemory,getConversation,getSavedDefaultModel,getGenerationSettings,listConversations,listMemories,saveDefaultModel,saveGenerationSettings,searchMemories,setConversationModel,updateMemory} from "./memory.js";
+import {addLearningFeedback,addMemory,appendMessages,createConversation,deleteConversation,deleteMemory,getConversation,getLearningStatus,getSavedDefaultModel,getGenerationSettings,listConversations,listMemories,resetLearnedSettings,saveDefaultModel,saveGenerationSettings,searchMemories,setConversationModel,updateMemory,type LearningSignal} from "./memory.js";
 import {adaptGenerationSettings,chat,defaultModel,listModels,resolveModel,setDefaultModel,testModel,type ChatMessage,type GenerationSettings} from "./providers.js";
 const app=Fastify({logger:true,bodyLimit:1024*1024});
 const origins=(process.env.CORS_ORIGIN||"http://localhost:5173").split(",").map(x=>x.trim());
@@ -11,7 +11,11 @@ if(savedDefault){try{resolveModel(savedDefault);setDefaultModel(savedDefault);}c
 app.get("/health",async()=>({ok:true,service:"nila-api"}));
 app.get("/v1/models",async()=>({models:listModels(),defaultModel:defaultModel()}));
 app.get("/v1/settings/generation",async()=>({settings:await getGenerationSettings()}));
-app.put<{Body:Partial<GenerationSettings>}>("/v1/settings/generation",async(req,reply)=>{const current=await getGenerationSettings();const next={...current,...(req.body||{})};if(typeof next.temperature!=="number"||next.temperature<0||next.temperature>2||typeof next.top_p!=="number"||next.top_p<0||next.top_p>1||!Number.isInteger(next.max_tokens)||next.max_tokens<64||next.max_tokens>8192||typeof next.frequency_penalty!=="number"||next.frequency_penalty< -2||next.frequency_penalty>2||typeof next.presence_penalty!=="number"||next.presence_penalty< -2||next.presence_penalty>2||typeof next.autoTune!=="boolean")return reply.code(400).send({error:"Invalid generation settings."});await saveGenerationSettings(next);return{ok:true,settings:next};});
+app.put<{Body:Partial<GenerationSettings>}>("/v1/settings/generation",async(req,reply)=>{const current=await getGenerationSettings();const next={...current,...(req.body||{})};if(typeof next.temperature!=="number"||next.temperature<0||next.temperature>2||typeof next.top_p!=="number"||next.top_p<0||next.top_p>1||!Number.isInteger(next.max_tokens)||next.max_tokens<64||next.max_tokens>8192||typeof next.frequency_penalty!=="number"||next.frequency_penalty< -2||next.frequency_penalty>2||typeof next.presence_penalty!=="number"||next.presence_penalty< -2||next.presence_penalty>2||typeof next.autoTune!=="boolean"||typeof next.learningEnabled!=="boolean")return reply.code(400).send({error:"Invalid generation settings."});await saveGenerationSettings(next);return{ok:true,settings:next};});
+const learningSignals=["too_short","too_long","too_creative","too_dull","repetitive","needs_variety","good"] as const;
+app.get("/v1/learning/status",async()=>getLearningStatus());
+app.post<{Body:{signal?:LearningSignal;modelId?:string;conversationId?:string}}>("/v1/learning/feedback",async(req,reply)=>{const signal=req.body?.signal;if(!signal||!learningSignals.includes(signal))return reply.code(400).send({error:"signal must be one of: "+learningSignals.join(", ")});return{ok:true,...await addLearningFeedback(signal,req.body.modelId,req.body.conversationId)};});
+app.post("/v1/learning/reset",async()=>({ok:true,settings:await resetLearnedSettings()}));
 app.put<{Body:{modelId?:string}}>("/v1/models/default",async(req,reply)=>{const id=req.body?.modelId;if(!id)return reply.code(400).send({error:"modelId is required"});try{resolveModel(id);await saveDefaultModel(id);setDefaultModel(id);return{ok:true,defaultModel:id};}catch(err){return reply.code(400).send({error:err instanceof Error?err.message:"Invalid model"});}});
 app.post<{Params:{id:string}}>("/v1/models/:id/test",async(req,reply)=>{try{return await testModel(decodeURIComponent(req.params.id));}catch(err){return reply.code(502).send({ok:false,error:err instanceof Error?err.message:"Model test failed"});}});
 app.get("/v1/conversations",async()=>({conversations:await listConversations()}));
