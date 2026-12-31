@@ -1,6 +1,6 @@
 import "dotenv/config";
 import {timingSafeEqual} from "node:crypto";
-import {loadIntegrationSecrets,listConnectedTools,testConnectedTool,googleOAuthStart,googleOAuthCallback,sendTelegramMessage} from "./integrations.js";
+import {loadIntegrationSecrets,listConnectedTools,testConnectedTool,googleOAuthStart,googleOAuthCallback,sendTelegramMessage,sendGmailMessage,createCalendarEvent} from "./integrations.js";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import {addLearningFeedback,addMemory,appendMessages,createConversation,deleteConversation,deleteMemory,getConversation,getLearningStatus,getSavedDefaultModel,getGenerationSettings,listConversations,listMemories,resetLearnedSettings,saveDefaultModel,saveGenerationSettings,searchMemories,setConversationModel,updateMemory,getAutonomySettings,saveAutonomySettings,type AutonomySettings,type LearningSignal} from "./memory.js";
@@ -15,6 +15,8 @@ app.post<{Params:{id:string}}>("/v1/tools/:id/test",async(req,reply)=>{try{retur
 app.get("/v1/tools/google/oauth/start",async(req,reply)=>{if(!requireAdmin(req,reply))return;try{return{authorizationUrl:googleOAuthStart(),expiresInSeconds:600};}catch(err){return reply.code(400).send({error:err instanceof Error?err.message:"OAuth setup failed"});}});
 app.get<{Querystring:{code?:string;state?:string;error?:string}}>("/v1/tools/google/oauth/callback",async(req,reply)=>{if(req.query.error)return reply.code(400).send({error:"Google authorization was not completed."});if(!req.query.code||!req.query.state)return reply.code(400).send({error:"Missing OAuth callback parameters."});try{return await googleOAuthCallback(req.query.code,req.query.state);}catch(err){return reply.code(400).send({error:err instanceof Error?err.message:"OAuth callback failed"});}});
 app.post<{Body:{chatId?:string;message?:string;confirmed?:boolean}}>("/v1/tools/telegram/send",async(req,reply)=>{if(!requireAdmin(req,reply))return;try{return await sendTelegramMessage(req.body?.chatId||"",req.body?.message||"",req.body?.confirmed===true);}catch(err){return reply.code(400).send({sent:false,error:err instanceof Error?err.message:"Telegram send failed"});}});
+app.post<{Body:{to?:string;subject?:string;message?:string;confirmed?:boolean}}>("/v1/tools/gmail/send",async(req,reply)=>{if(!requireAdmin(req,reply))return;try{return await sendGmailMessage(req.body?.to||"",req.body?.subject||"",req.body?.message||"",req.body?.confirmed===true);}catch(err){return reply.code(400).send({sent:false,error:err instanceof Error?err.message:"Gmail send failed"});}});
+app.post<{Body:{summary?:string;start?:string;end?:string;timeZone?:string;confirmed?:boolean}}>("/v1/tools/google-calendar/events",async(req,reply)=>{if(!requireAdmin(req,reply))return;try{return await createCalendarEvent(req.body?.summary||"",req.body?.start||"",req.body?.end||"",req.body?.timeZone||"UTC",req.body?.confirmed===true);}catch(err){return reply.code(400).send({created:false,error:err instanceof Error?err.message:"Calendar event creation failed"});}});
 const savedDefault=await getSavedDefaultModel();
 if(savedDefault){try{resolveModel(savedDefault);setDefaultModel(savedDefault);}catch{app.log.warn({savedDefault},"Saved default model is no longer configured; using environment default.");}}
 app.get("/health",async()=>({ok:true,service:"nila-api"}));
