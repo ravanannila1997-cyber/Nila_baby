@@ -30,8 +30,11 @@ Conversation history, saved memories, and selected default model are stored in `
 ## Connected tools (backend-only credentials)
 - `GET /v1/tools` reports configured status for GitHub, Supabase, Gemini, Telegram, Ollama, Gmail, Google Calendar and Cloudflare. It never returns secret values.
 - `POST /v1/tools/:id/test` checks a configured integration (ids: `github`, `supabase`, `gemini`, `telegram`, `ollama`, `gmail`, `google-calendar`, `cloudflare`).
-- Google OAuth: configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` and `NILA_SECRETS_KEY`; authorize using `GET /v1/tools/google/oauth/start` with `x-nila-admin-token`, then Google redirects to the callback. Gmail send and Calendar event APIs are not enabled in this initial connector foundation yet.
-- Telegram sending: `POST /v1/tools/telegram/send` requires `x-nila-admin-token` and JSON `{ "chatId": "...", "message": "...", "confirmed": true }`. The explicit confirmation flag is mandatory.
+- Google OAuth: configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` and `NILA_SECRETS_KEY`; authorize using `GET /v1/tools/google/oauth/start` with `x-nila-admin-token`, then Google redirects to the callback. Gmail send and Calendar event creation are available through the confirmation-gated endpoints below.
+- Telegram sending: `POST /v1/tools/telegram/send` requires `x-nila-admin-token` and JSON `{ "chatId": "...", "message": "...", "confirmed": true }`.
+- Gmail sending: `POST /v1/tools/gmail/send` requires admin token and `{ "to": "person@example.com", "subject": "...", "message": "...", "confirmed": true }`.
+- Calendar event creation: `POST /v1/tools/google-calendar/events` requires admin token and `{ "summary": "...", "start": "2027-01-01T10:00:00+05:30", "end": "2027-01-01T11:00:00+05:30", "timeZone": "Asia/Colombo", "confirmed": true }`.
+- Gmail and Calendar send/create calls reject requests unless `confirmed:true` is explicitly supplied.
 - Mutating/authorization endpoints require `NILA_ADMIN_TOKEN` and the matching `x-nila-admin-token` header. Keep this token in trusted server-side admin tooling only.
 - OAuth refresh tokens are encrypted at rest with AES-256-GCM in `NILA_DATA_DIR/integrations.enc.json` (file mode 0600); `NILA_SECRETS_KEY` must be a base64-encoded 32-byte key. Back it up securely. OAuth state is short-lived and held in process memory.
 - GitHub, Supabase, Gemini, Telegram, Ollama and Cloudflare credentials are read only from backend environment variables. Do not commit real secrets. Use least-privilege GitHub fine-grained tokens and never use Supabase service-role keys in clients.
