@@ -3,7 +3,7 @@ import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import type {ChatMessage} from "./providers.js";
 export type Conversation={id:string;title:string;createdAt:string;updatedAt:string;modelId?:string;messages:ChatMessage[]};
-type Database={conversations:Conversation[]};
+type Database={conversations:Conversation[];defaultModel?:string};
 const directory=process.env.NILA_DATA_DIR||"./data";
 const file=join(directory,"memory.json");
 let writeQueue=Promise.resolve();
@@ -15,3 +15,6 @@ export async function getConversation(id:string){await writeQueue;const db=await
 export async function createConversation(title="New chat"){const now=new Date().toISOString();const conversation:Conversation={id:randomUUID(),title:title.trim().slice(0,120)||"New chat",createdAt:now,updatedAt:now,messages:[]};await mutate(db=>{db.conversations.push(conversation);});return conversation;}
 export async function appendMessages(id:string,messages:ChatMessage[],modelId?:string){return mutate(db=>{const c=db.conversations.find(x=>x.id===id);if(!c)throw Error("Conversation not found.");c.messages.push(...messages);c.updatedAt=new Date().toISOString();if(modelId)c.modelId=modelId;if(c.title==="New chat"){const first=messages.find(m=>m.role==="user");if(first)c.title=first.content.slice(0,70);}return c;});}
 export async function deleteConversation(id:string){return mutate(db=>{const before=db.conversations.length;db.conversations=db.conversations.filter(c=>c.id!==id);return db.conversations.length!==before;});}
+
+export async function getSavedDefaultModel(){await writeQueue;const db=await readDb();return db.defaultModel||null;}
+export async function saveDefaultModel(modelId:string){await mutate(db=>{db.defaultModel=modelId;});}
