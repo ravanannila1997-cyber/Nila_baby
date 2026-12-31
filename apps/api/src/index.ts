@@ -26,7 +26,7 @@ try{resolveModel(selected);}catch(err){return reply.code(400).send({error:err in
 try{
 let conversationId=body.conversationId;let history:ChatMessage[]=[];let userMessages:ChatMessage[]=[];
 if(conversationId){const existing=await getConversation(conversationId);if(!existing)return reply.code(404).send({error:"Conversation not found"});history=existing.messages;const lastUser=[...incoming].reverse().find(m=>m.role==="user");if(!lastUser)return reply.code(400).send({error:"A new user message is required when continuing a conversation."});userMessages=[lastUser];}
-else{const created=await createConversation();conversationId=created.id;userMessages=incoming.filter(m=>m.role!=="assistant");history=incoming.filter(m=>m.role!=="assistant"||m.role==="system");}
+else{const created=await createConversation();conversationId=created.id;userMessages=incoming;history=incoming;}
 if(userMessages.length)await appendMessages(conversationId,userMessages,selected);
 const prompt=[...history,...(body.conversationId?userMessages:[])];
 const result=await chat(prompt,selected);
