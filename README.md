@@ -12,4 +12,13 @@ OpenAI-compatible chat completions are supported through local Ollama, Ollama Cl
 ## Run
 Requires Node.js 20+ and pnpm 10+. Copy `.env.example` to `.env`, install with `pnpm install`, then run `pnpm dev`. API: `http://localhost:8787`; Web: `http://localhost:5173`. Android: `pnpm dev:android`. For a physical phone set `EXPO_PUBLIC_API_URL` to your computer's LAN IP; Android emulator uses `http://10.0.2.2:8787`.
 
-API routes: `GET /health`, `GET /v1/models`, `POST /v1/chat` with a messages array. Provider priority is local Ollama, Ollama Cloud, generic endpoint, Hugging Face. Keep secrets in backend environment variables, never client bundles. Before public deployment add authentication, rate limits, persistent storage, monitoring and abuse controls. Image/video generation and phone automation will be separate permissioned modules; sensitive device actions require user confirmation. Hosting is not hard-coded because free-tier limits change.
+API routes:
+- `GET /health`
+- `GET /v1/models` — configured models and current default.
+- `PUT /v1/models/default` — set `{ "modelId": "ollama-local:qwen3:4b" }`.
+- `GET /v1/conversations` — saved conversation index.
+- `POST /v1/conversations` — create a conversation, optionally with a title.
+- `GET /v1/conversations/:id` and `DELETE /v1/conversations/:id`.
+- `POST /v1/chat` — send `{ "message": "Hello", "conversationId": "...", "model": "ollama-local:qwen3:4b" }`. Both conversationId and model are optional; legacy messages-array requests are still accepted. The response returns conversationId for continuing the same chat.
+
+Conversation history and selected default model are stored in `NILA_DATA_DIR` (default `./data/memory.json`). Back up this file because it contains chat content. The JSON store is suitable for a single backend instance/prototype, not multi-instance production. Add authentication and a database before public deployment. Provider priority is local Ollama, Ollama Cloud, generic endpoint, Hugging Face. Keep secrets in backend environment variables, never client bundles. Before public deployment add authentication, rate limits, persistent storage, monitoring and abuse controls. Image/video generation and phone automation will be separate permissioned modules; sensitive device actions require user confirmation. Hosting is not hard-coded because free-tier limits change.
