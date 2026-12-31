@@ -1,6 +1,8 @@
 export type ChatMessage={role:"system"|"user"|"assistant";content:string};
 type Provider={id:string;name:string;baseUrl:string;apiKey:string;models:string[]};
-const e=process.env;\nlet runtimeDefault:string|undefined;\nexport function setDefaultModel(id:string){runtimeDefault=id;}
+const e=process.env;
+let runtimeDefault:string|undefined;
+export function setDefaultModel(id:string){runtimeDefault=id;}
 function split(value:string|undefined,fallback:string){return (value||fallback).split(",").map(x=>x.trim()).filter(Boolean);}
 function providers():Provider[]{const p:Provider[]=[];
 if(e.OLLAMA_BASE_URL)p.push({id:"ollama-local",name:"Ollama (local)",baseUrl:e.OLLAMA_BASE_URL,apiKey:e.OLLAMA_API_KEY||"ollama",models:split(e.OLLAMA_MODELS,e.OLLAMA_MODEL||"qwen3:4b")});
