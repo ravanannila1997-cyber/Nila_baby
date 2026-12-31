@@ -8,6 +8,7 @@ function providers():Provider[]{const p:Provider[]=[];
 if(e.OLLAMA_BASE_URL)p.push({id:"ollama-local",name:"Ollama (local)",baseUrl:e.OLLAMA_BASE_URL,apiKey:e.OLLAMA_API_KEY||"ollama",models:split(e.OLLAMA_MODELS,e.OLLAMA_MODEL||"qwen3:4b")});
 if(e.OLLAMA_CLOUD_API_KEY)p.push({id:"ollama-cloud",name:"Ollama Cloud",baseUrl:e.OLLAMA_CLOUD_BASE_URL||"https://ollama.com/v1",apiKey:e.OLLAMA_CLOUD_API_KEY,models:split(e.OLLAMA_CLOUD_MODELS,e.OLLAMA_CLOUD_MODEL||"gemma4:cloud")});
 if(e.AI_BASE_URL&&e.AI_API_KEY)p.push({id:"openai-compatible",name:"OpenAI-compatible",baseUrl:e.AI_BASE_URL,apiKey:e.AI_API_KEY,models:split(e.AI_MODELS,e.AI_MODEL||"default")});
+if(e.GEMINI_API_KEY)p.push({id:"google-gemini",name:"Google Gemini",baseUrl:e.GEMINI_BASE_URL||"https://generativelanguage.googleapis.com/v1beta/openai",apiKey:e.GEMINI_API_KEY,models:split(e.GEMINI_MODELS,e.GEMINI_MODEL||"gemini-2.5-flash")});
 if(e.HF_API_KEY)p.push({id:"huggingface",name:"Hugging Face",baseUrl:e.HF_BASE_URL||"https://router.huggingface.co/v1",apiKey:e.HF_API_KEY,models:split(e.HF_MODELS,e.HF_MODEL||"Qwen/Qwen3-8B")});
 return p;}
 export type ModelEntry={id:string;model:string;providerId:string;provider:string;available:boolean;isDefault:boolean;capabilities:string[]};
