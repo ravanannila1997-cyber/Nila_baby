@@ -25,3 +25,15 @@ Conversation history, saved memories, and selected default model are stored in `
 - GET /v1/learning/status shows learning state, recent feedback, and current defaults.
 - POST /v1/learning/reset restores starting defaults and clears the feedback log.
 - Learning uses explicit feedback only, makes small bounded changes, and does not change model weights. Set learningEnabled:false through PUT /v1/settings/generation to pause it.
+
+
+## Connected tools (backend-only credentials)
+- `GET /v1/tools` reports configured status for GitHub, Supabase, Gemini, Telegram, Ollama, Gmail, Google Calendar and Cloudflare. It never returns secret values.
+- `POST /v1/tools/:id/test` checks a configured integration (ids: `github`, `supabase`, `gemini`, `telegram`, `ollama`, `gmail`, `google-calendar`, `cloudflare`).
+- Google OAuth: configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` and `NILA_SECRETS_KEY`; authorize using `GET /v1/tools/google/oauth/start` with `x-nila-admin-token`, then Google redirects to the callback. Gmail send and Calendar event APIs are not enabled in this initial connector foundation yet.
+- Telegram sending: `POST /v1/tools/telegram/send` requires `x-nila-admin-token` and JSON `{ "chatId": "...", "message": "...", "confirmed": true }`. The explicit confirmation flag is mandatory.
+- Mutating/authorization endpoints require `NILA_ADMIN_TOKEN` and the matching `x-nila-admin-token` header. Keep this token in trusted server-side admin tooling only.
+- OAuth refresh tokens are encrypted at rest with AES-256-GCM in `NILA_DATA_DIR/integrations.enc.json` (file mode 0600); `NILA_SECRETS_KEY` must be a base64-encoded 32-byte key. Back it up securely. OAuth state is short-lived and held in process memory.
+- GitHub, Supabase, Gemini, Telegram, Ollama and Cloudflare credentials are read only from backend environment variables. Do not commit real secrets. Use least-privilege GitHub fine-grained tokens and never use Supabase service-role keys in clients.
+- Ollama must be reachable from the backend host; a cloud backend cannot reach a developer laptop's localhost without a secure private network/tunnel.
+- This initial layer provides configuration checks and connectivity tests, not full GitHub repo operations, Supabase database actions, Gmail message operations, Calendar event operations, or Cloudflare resource management. Those need scoped adapters and user-confirmation flows.
