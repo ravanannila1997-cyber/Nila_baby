@@ -1,4 +1,6 @@
 import "dotenv/config";
+import {timingSafeEqual} from "node:crypto";
+import {loadIntegrationSecrets,listConnectedTools,testConnectedTool,googleOAuthStart,googleOAuthCallback,sendTelegramMessage} from "./integrations.js";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import {addLearningFeedback,addMemory,appendMessages,createConversation,deleteConversation,deleteMemory,getConversation,getLearningStatus,getSavedDefaultModel,getGenerationSettings,listConversations,listMemories,resetLearnedSettings,saveDefaultModel,saveGenerationSettings,searchMemories,setConversationModel,updateMemory,getAutonomySettings,saveAutonomySettings,type AutonomySettings,type LearningSignal} from "./memory.js";
@@ -6,6 +8,13 @@ import {adaptGenerationSettings,chat,defaultModel,listModels,resolveModel,setDef
 const app=Fastify({logger:true,bodyLimit:1024*1024});
 const origins=(process.env.CORS_ORIGIN||"http://localhost:5173").split(",").map(x=>x.trim());
 await app.register(cors,{origin:(o,cb)=>cb(null,!o||origins.includes(o))});
+await loadIntegrationSecrets();
+function requireAdmin(req:any,reply:any){const expected=process.env.NILA_ADMIN_TOKEN;if(!expected){reply.code(503).send({error:"Set NILA_ADMIN_TOKEN before enabling connected-tool actions."});return false;}const supplied=String(req.headers["x-nila-admin-token"]||"");const a=Buffer.from(expected),b=Buffer.from(supplied);if(a.length!==b.length||!timingSafeEqual(a,b)){reply.code(401).send({error:"Admin authorization required."});return false;}return true;}
+app.get("/v1/tools",async()=>({tools:listConnectedTools(),actionsRequireAdminToken:true}));
+app.post<{Params:{id:string}}>("/v1/tools/:id/test",async(req,reply)=>{try{return await testConnectedTool(req.params.id);}catch(err){return reply.code(400).send({ok:false,error:err instanceof Error?err.message:"Tool test failed"});}});
+app.get("/v1/tools/google/oauth/start",async(req,reply)=>{if(!requireAdmin(req,reply))return;try{return{authorizationUrl:googleOAuthStart(),expiresInSeconds:600};}catch(err){return reply.code(400).send({error:err instanceof Error?err.message:"OAuth setup failed"});}});
+app.get<{Querystring:{code?:string;state?:string;error?:string}}>("/v1/tools/google/oauth/callback",async(req,reply)=>{if(req.query.error)return reply.code(400).send({error:"Google authorization was not completed."});if(!req.query.code||!req.query.state)return reply.code(400).send({error:"Missing OAuth callback parameters."});try{return await googleOAuthCallback(req.query.code,req.query.state);}catch(err){return reply.code(400).send({error:err instanceof Error?err.message:"OAuth callback failed"});}});
+app.post<{Body:{chatId?:string;message?:string;confirmed?:boolean}}>("/v1/tools/telegram/send",async(req,reply)=>{if(!requireAdmin(req,reply))return;try{return await sendTelegramMessage(req.body?.chatId||"",req.body?.message||"",req.body?.confirmed===true);}catch(err){return reply.code(400).send({sent:false,error:err instanceof Error?err.message:"Telegram send failed"});}});
 const savedDefault=await getSavedDefaultModel();
 if(savedDefault){try{resolveModel(savedDefault);setDefaultModel(savedDefault);}catch{app.log.warn({savedDefault},"Saved default model is no longer configured; using environment default.");}}
 app.get("/health",async()=>({ok:true,service:"nila-api"}));
