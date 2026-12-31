@@ -1,0 +1,1 @@
+{"name":"nila-platform","private":true,"version":"0.1.0","packageManager":"pnpm@10.0.0","scripts":{"dev":"pnpm --parallel --filter @nila/api --filter @nila/web dev","dev:api":"pnpm --filter @nila/api dev","dev:web":"pnpm --filter @nila/web dev","dev:android":"pnpm --filter @nila/android start"},"engines":{"node":">=20"}}
